@@ -1,0 +1,3376 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VoltDash | Premium EV Charging Ecosystem</title>
+    <meta name="description"
+        content="VoltDash is a next-generation EV charging platform. Locate stations, monitor live availability, and book slots instantly with our premium dashboard.">
+
+    <!-- Fonts & Icons -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <!-- Leaflet Map SDK -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+        integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+        integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+
+    <style>
+        /* Consolidated Styles from style.css */
+        :root {
+            --font-sans: 'Inter', sans-serif;
+            --transition-fast: 0.2s ease;
+            --transition-smooth: 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+            --transition-bounce: 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+
+            --radius-md: 12px;
+            --radius-lg: 20px;
+            --radius-xl: 30px;
+            --radius-full: 9999px;
+
+            --nav-height: 80px;
+        }
+
+        [data-theme="light"] {
+            --bg-base: #f8fafc;
+            --bg-surface: #ffffff;
+            --bg-elevated: #f1f5f9;
+
+            --text-main: #0f172a;
+            --text-muted: #64748b;
+
+            --border-color: #e2e8f0;
+            --border-focus: #cbd5e1;
+
+            --primary: #2563eb;
+            --primary-hover: #1d4ed8;
+            --primary-light: #eff6ff;
+
+            --success: #10b981;
+            --success-bg: #d1fae5;
+
+            --danger: #ef4444;
+            --danger-bg: #fee2e2;
+
+            --info: #3b82f6;
+            --info-bg: #dbeafe;
+
+            --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.05);
+            --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);
+            --shadow-lg: 0 20px 25px -5px rgba(0, 0, 0, 0.08), 0 8px 10px -6px rgba(0, 0, 0, 0.04);
+
+            --glass-bg: rgba(255, 255, 255, 0.85);
+            --glass-border: rgba(226, 232, 240, 0.8);
+
+            --input-bg: #f8fafc;
+        }
+
+        [data-theme="dark"] {
+            --bg-base: #050505;
+            --bg-surface: #121212;
+            --bg-elevated: #1a1a1a;
+
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+
+            --border-color: #262626;
+            --border-focus: #404040;
+
+            --primary: #3b82f6;
+            --primary-hover: #60a5fa;
+
+            --primary-light: rgba(59, 130, 246, 0.1);
+
+            --success: #10b981;
+            --success-bg: rgba(16, 185, 129, 0.15);
+
+            --danger: #ef4444;
+            --danger-bg: rgba(239, 68, 68, 0.15);
+
+            --info: #3b82f6;
+            --info-bg: rgba(59, 130, 246, 0.15);
+
+            --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.5);
+            --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.5);
+            --shadow-lg: 0 20px 25px -5px rgba(0, 0, 0, 0.6);
+
+            --glass-bg: rgba(18, 18, 18, 0.7);
+            --glass-border: rgba(255, 255, 255, 0.05);
+
+            --input-bg: #0a0a0a;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        html {
+            scroll-behavior: smooth;
+            scroll-padding-top: var(--nav-height);
+        }
+
+        body {
+            font-family: var(--font-sans);
+            background-color: var(--bg-base);
+            color: var(--text-main);
+            transition: background-color var(--transition-smooth), color var(--transition-smooth);
+            overflow-x: hidden;
+            line-height: 1.6;
+        }
+
+        a {
+            text-decoration: none;
+            color: inherit;
+        }
+
+        ul {
+            list-style: none;
+        }
+
+        /* Utility Classes */
+        .container {
+            max-width: 1280px;
+            margin: 0 auto;
+            padding: 0 2rem;
+            position: relative;
+            z-index: 10;
+        }
+
+        .section-padding {
+            padding: 8rem 0;
+        }
+
+        .glass-panel {
+            background-color: var(--glass-bg);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid var(--glass-border);
+        }
+
+        /* Subtle Parallax Background Layer */
+        .parallax-bg {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-image: radial-gradient(circle at 15% 50%, var(--primary-light), transparent 25%),
+                radial-gradient(circle at 85% 30%, var(--info-bg), transparent 25%);
+            background-attachment: fixed;
+            background-size: cover;
+            z-index: 0;
+            opacity: 0.6;
+            pointer-events: none;
+        }
+
+        /* Curved Section Edges */
+        .curved-top {
+            border-top-left-radius: 40px;
+            border-top-right-radius: 40px;
+            margin-top: -40px;
+            /* Overlap previous section seamlessly */
+            padding-top: calc(8rem + 40px);
+            /* Adjust internal padding */
+            position: relative;
+            z-index: 2;
+            box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.02);
+        }
+
+        .card {
+            background-color: var(--bg-surface);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-xl);
+            box-shadow: var(--shadow-sm);
+            transition: var(--transition-bounce);
+            will-change: transform, box-shadow;
+            position: relative;
+            z-index: 1;
+        }
+
+        .card:hover {
+            transform: translateY(-6px) scale(1.01);
+            box-shadow: var(--shadow-lg);
+            border-color: var(--border-focus);
+        }
+
+        /* Buttons */
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            padding: 0.75rem 1.5rem;
+            border-radius: var(--radius-full);
+            /* Apple-style pill buttons */
+            font-weight: 600;
+            font-size: 0.95rem;
+            cursor: pointer;
+            transition: var(--transition-fast);
+            border: 1px solid transparent;
+            gap: 0.5rem;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .btn-primary {
+            background-color: var(--primary);
+            color: #ffffff;
+            box-shadow: 0 4px 14px rgba(59, 130, 246, 0.3);
+            z-index: 1;
+        }
+
+        .btn-primary::after {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 300%;
+            padding-top: 300%;
+            background: radial-gradient(circle, rgba(255, 255, 255, 0.3) 0%, transparent 60%);
+            transform: translate(-50%, -50%) scale(0);
+            transition: transform 0.5s ease;
+            border-radius: 50%;
+            z-index: -1;
+        }
+
+        .btn-primary:hover {
+            background-color: var(--primary-hover);
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(59, 130, 246, 0.4);
+        }
+
+        .btn-primary:hover::after {
+            transform: translate(-50%, -50%) scale(1);
+        }
+
+        .btn-outline {
+            background-color: transparent;
+            border-color: var(--border-color);
+            color: var(--text-main);
+        }
+
+        .btn-outline:hover {
+            border-color: var(--text-muted);
+            background-color: var(--bg-elevated);
+        }
+
+        /* -------------------------------------
+           NAVBAR / HEADER
+        -------------------------------------- */
+        .header {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: var(--nav-height);
+            z-index: 1000;
+            transition: var(--transition-smooth);
+            border-bottom: 1px solid transparent;
+        }
+
+        .header.scrolled {
+            background-color: var(--glass-bg);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border-bottom-color: var(--border-color);
+            box-shadow: var(--shadow-sm);
+        }
+
+        .nav-container {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            height: 100%;
+            gap: 1rem;
+        }
+
+        .logo {
+            font-size: 1.5rem;
+            font-weight: 800;
+            color: var(--text-main);
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            letter-spacing: -0.5px;
+        }
+
+        .logo i {
+            color: var(--primary);
+        }
+
+        .nav-links {
+            display: flex;
+            gap: 2rem;
+        }
+
+        .nav-links a {
+            font-weight: 500;
+            font-size: 0.95rem;
+            color: var(--text-muted);
+            position: relative;
+            padding-bottom: 4px;
+            transition: color var(--transition-fast);
+        }
+
+        .nav-links a::after {
+            content: '';
+            position: absolute;
+            width: 0;
+            height: 2px;
+            bottom: 0;
+            left: 0;
+            background-color: var(--primary);
+            transition: width 0.3s ease;
+        }
+
+        .nav-links a:hover,
+        .nav-links a.active {
+            color: var(--text-main);
+        }
+
+        .nav-links a:hover::after,
+        .nav-links a.active::after {
+            width: 100%;
+        }
+
+        .nav-searches {
+            display: flex;
+            gap: 1rem;
+            flex: 1;
+            max-width: 450px;
+        }
+
+        .search-box {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            background-color: var(--bg-elevated);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-full);
+            padding: 0.4rem 1rem;
+            transition: var(--transition-fast);
+            flex: 1;
+        }
+
+        .search-box:focus-within {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 2px var(--primary-light);
+        }
+
+        .search-box i {
+            color: var(--text-muted);
+            font-size: 0.85rem;
+        }
+
+        .search-box input {
+            border: none;
+            background: none;
+            outline: none;
+            color: var(--text-main);
+            font-size: 0.85rem;
+            width: 100%;
+            font-family: var(--font-sans);
+        }
+
+        .nav-actions {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+
+        .theme-toggle {
+            background: none;
+            border: none;
+            color: var(--text-muted);
+            font-size: 1.2rem;
+            cursor: pointer;
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1), background-color var(--transition-fast);
+        }
+
+        .theme-toggle:hover {
+            color: var(--text-main);
+            background-color: var(--bg-elevated);
+            transform: rotate(30deg) scale(1.1);
+        }
+
+        .mobile-menu-btn {
+            display: none;
+            background: none;
+            border: none;
+            color: var(--text-main);
+            font-size: 1.5rem;
+            cursor: pointer;
+        }
+
+        /* -------------------------------------
+           HERO SECTION (SPLIT SCREEN)
+        -------------------------------------- */
+        .hero {
+            padding-top: calc(var(--nav-height) + 2rem);
+            padding-bottom: 4rem;
+            display: flex;
+            align-items: center;
+            min-height: 100vh;
+            position: relative;
+            background-color: var(--bg-surface);
+            overflow: hidden;
+        }
+
+        .hero-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 4rem;
+            align-items: center;
+        }
+
+        .hero-content {
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+        }
+
+        .hero-title {
+            font-size: 3.5rem;
+            font-weight: 800;
+            line-height: 1.1;
+            letter-spacing: -1px;
+            color: var(--text-main);
+        }
+
+        .hero-title span {
+            color: var(--primary);
+        }
+
+        .hero-subtitle {
+            font-size: 1.1rem;
+            color: var(--text-muted);
+            max-width: 480px;
+        }
+
+        .hero-actions {
+            display: flex;
+            gap: 1rem;
+            margin-top: 1rem;
+        }
+
+        .hero-map-card {
+            background-color: var(--bg-surface);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-lg);
+            box-shadow: var(--shadow-lg);
+            position: relative;
+            height: 450px;
+            overflow: hidden;
+        }
+
+        /* Decorative element behind map */
+        .hero-map-card::before {
+            content: '';
+            position: absolute;
+            top: -20px;
+            right: -20px;
+            bottom: 20px;
+            left: 20px;
+            border-radius: var(--radius-lg);
+            background: linear-gradient(135deg, var(--primary), #8b5cf6);
+            z-index: -1;
+            opacity: 0.15;
+            filter: blur(20px);
+        }
+
+        #evMap {
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+
+        .map-search-overlay {
+            position: absolute;
+            top: 1.5rem;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 400;
+            /* Leaflet UI layer */
+            width: 85%;
+            max-width: 350px;
+            background: var(--bg-surface);
+            padding: 0.4rem;
+            border-radius: var(--radius-full);
+            box-shadow: var(--shadow-lg);
+            border: 1px solid var(--border-color);
+            display: flex;
+            align-items: center;
+        }
+
+        .map-search {
+            background: none;
+            border: none;
+            box-shadow: none;
+            padding: 0 0.5rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            width: 100%;
+        }
+
+        .map-search input {
+            border: none;
+            outline: none;
+            background: none;
+            color: var(--text-main);
+            font-size: 0.85rem;
+            width: 100%;
+            font-family: var(--font-sans);
+        }
+
+        .map-search-btn {
+            padding: 0.4rem 1rem;
+            font-size: 0.8rem;
+            border-radius: var(--radius-full);
+        }
+
+        /* Leaflet Dark Mode Invert */
+        [data-theme="dark"] .leaflet-layer,
+        [data-theme="dark"] .leaflet-control-zoom-in,
+        [data-theme="dark"] .leaflet-control-zoom-out,
+        [data-theme="dark"] .leaflet-control-attribution {
+            filter: invert(100%) hue-rotate(180deg) brightness(95%) contrast(90%);
+        }
+
+        /* -------------------------------------
+           LOCATOR / DISCOVER STATIONS
+        -------------------------------------- */
+        .locator-section {
+            padding-top: var(--nav-height);
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            background-color: var(--bg-surface);
+            position: relative;
+            z-index: 5;
+        }
+
+        .locator-container {
+            display: grid;
+            grid-template-columns: 450px 1fr;
+            height: 100%;
+            width: 100%;
+        }
+
+        /* Sidebar / List View */
+        .locator-sidebar {
+            display: flex;
+            flex-direction: column;
+            border-right: 1px solid var(--border-color);
+            background-color: var(--bg-surface);
+            height: 100%;
+            overflow: hidden;
+            z-index: 10;
+            box-shadow: var(--shadow-md);
+        }
+
+        .locator-header {
+            padding: 1.5rem;
+            border-bottom: 1px solid var(--border-color);
+            background-color: var(--bg-surface);
+            z-index: 5;
+        }
+
+        .locator-search {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            background-color: var(--bg-elevated);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-md);
+            padding: 0.75rem 1rem;
+            margin-bottom: 1rem;
+            transition: var(--transition-fast);
+        }
+
+        .locator-search:focus-within {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px var(--primary-light);
+        }
+
+        .locator-search input {
+            border: none;
+            background: none;
+            outline: none;
+            color: var(--text-main);
+            font-size: 0.95rem;
+            width: 100%;
+            font-family: var(--font-sans);
+        }
+
+        .locator-filters {
+            display: flex;
+            gap: 0.5rem;
+            overflow-x: auto;
+            padding-bottom: 0.5rem;
+            scrollbar-width: none;
+        }
+
+        .locator-filters::-webkit-scrollbar {
+            display: none;
+        }
+
+        .filter-pill {
+            white-space: nowrap;
+            padding: 0.4rem 0.8rem;
+            background-color: var(--bg-base);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-full);
+            font-size: 0.8rem;
+            font-weight: 500;
+            color: var(--text-muted);
+            cursor: pointer;
+            transition: var(--transition-fast);
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+        }
+
+        .filter-pill:hover,
+        .filter-pill.active {
+            background-color: var(--primary-light);
+            border-color: var(--primary);
+            color: var(--primary);
+        }
+
+        .locator-list {
+            flex: 1;
+            overflow-y: auto;
+            padding: 1.5rem;
+            display: flex;
+            flex-direction: column;
+            gap: 1.25rem;
+            scroll-behavior: smooth;
+        }
+
+        .locator-list::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        .locator-list::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        .locator-list::-webkit-scrollbar-thumb {
+            background-color: var(--border-focus);
+            border-radius: 10px;
+        }
+
+        .station-card {
+            display: flex;
+            flex-direction: column;
+            padding: 1.25rem;
+            gap: 1rem;
+            cursor: pointer;
+        }
+
+        .station-header {
+            display: flex;
+            gap: 1rem;
+        }
+
+        .station-img {
+            width: 80px;
+            height: 80px;
+            border-radius: var(--radius-md);
+            object-fit: cover;
+            background-color: var(--bg-elevated);
+        }
+
+        .station-info {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+
+        .station-name {
+            font-size: 1.05rem;
+            font-weight: 700;
+            margin-bottom: 0.2rem;
+            color: var(--text-main);
+        }
+
+        .station-address {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            margin-bottom: 0.4rem;
+        }
+
+        .station-meta {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            font-size: 0.8rem;
+            font-weight: 600;
+        }
+
+        .meta-distance {
+            color: var(--info);
+        }
+
+        .meta-rating {
+            color: #f59e0b;
+        }
+
+        .station-slots {
+            display: flex;
+            gap: 0.5rem;
+            flex-wrap: wrap;
+        }
+
+        .slot-pill {
+            padding: 0.25rem 0.5rem;
+            border-radius: var(--radius-md);
+            font-size: 0.75rem;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 0.3rem;
+            background-color: var(--bg-elevated);
+            color: var(--text-muted);
+        }
+
+        .slot-pill.available {
+            background-color: var(--success-bg);
+            color: var(--success);
+        }
+
+        .slot-pill.fast {
+            background-color: var(--info-bg);
+            color: var(--info);
+        }
+
+        .station-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding-top: 0.75rem;
+            border-top: 1px solid var(--border-color);
+        }
+
+        .station-price {
+            font-size: 0.9rem;
+            font-weight: 700;
+            color: var(--text-main);
+        }
+
+        .station-price span {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            font-weight: 500;
+        }
+
+        .btn-book-sm {
+            padding: 0.4rem 1rem;
+            font-size: 0.8rem;
+        }
+
+        /* Map Area */
+        .locator-map-area {
+            position: relative;
+            height: 100%;
+            width: 100%;
+            background-color: var(--bg-elevated);
+            z-index: 1;
+        }
+
+        #locatorMap {
+            width: 100%;
+            height: 100%;
+        }
+
+        /* Advanced Station Card Additions */
+        .station-card {
+            transition: transform 0.3s ease, box-shadow 0.3s ease, border-color 0.3s ease;
+            border: 2px solid transparent;
+        }
+
+        .station-card:hover {
+            transform: translateY(-4px);
+            box-shadow: var(--shadow-md);
+        }
+
+        .station-img {
+            transition: transform 0.5s ease;
+        }
+
+        .station-card:hover .station-img {
+            transform: scale(1.08);
+        }
+
+        .card-highlight {
+            border-color: var(--primary) !important;
+            box-shadow: 0 0 20px rgba(37, 99, 235, 0.3) !important;
+            animation: highlightPulse 2s infinite;
+        }
+
+        @keyframes highlightPulse {
+            0% {
+                box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.4);
+            }
+
+            70% {
+                box-shadow: 0 0 0 15px rgba(37, 99, 235, 0);
+            }
+
+            100% {
+                box-shadow: 0 0 0 0 rgba(37, 99, 235, 0);
+            }
+        }
+
+        .status-badge {
+            font-size: 0.7rem;
+            font-weight: 700;
+            padding: 0.2rem 0.5rem;
+            border-radius: 6px;
+            text-transform: uppercase;
+            vertical-align: middle;
+            margin-left: 0.5rem;
+        }
+
+        .status-open {
+            background-color: var(--success-bg);
+            color: var(--success);
+        }
+
+        .status-closed {
+            background-color: var(--danger-bg);
+            color: var(--danger);
+        }
+
+        .charging-types {
+            font-size: 0.7rem;
+            color: var(--text-muted);
+            margin-top: 0.5rem;
+            display: flex;
+            gap: 0.4rem;
+            flex-wrap: wrap;
+        }
+
+        .charging-types span {
+            background: var(--bg-base);
+            padding: 0.2rem 0.5rem;
+            border-radius: var(--radius-md);
+            border: 1px solid var(--border-color);
+        }
+
+        .card-actions {
+            display: flex;
+            gap: 0.5rem;
+            width: 100%;
+        }
+
+        .card-actions .btn {
+            flex: 1;
+            padding: 0.5rem 0.5rem;
+            font-size: 0.8rem;
+        }
+
+        /* Station Details Modal */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.5);
+            backdrop-filter: blur(4px);
+            -webkit-backdrop-filter: blur(4px);
+            z-index: 2000;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s ease;
+        }
+
+        .modal-overlay.active {
+            opacity: 1;
+            pointer-events: all;
+        }
+
+        .station-modal {
+            background-color: var(--bg-surface);
+            border-radius: var(--radius-xl);
+            width: 90%;
+            max-width: 500px;
+            max-height: 90vh;
+            display: flex;
+            flex-direction: column;
+            box-shadow: var(--shadow-lg);
+            border: 1px solid var(--border-color);
+            transform: translateY(30px) scale(0.95);
+            transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+            overflow: hidden;
+        }
+
+        .modal-overlay.active .station-modal {
+            transform: translateY(0) scale(1);
+        }
+
+        .modal-header {
+            padding: 1.5rem;
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            position: relative;
+        }
+
+        .modal-close {
+            background: none;
+            border: none;
+            color: var(--text-muted);
+            font-size: 1.25rem;
+            cursor: pointer;
+            transition: color 0.2s;
+        }
+
+        .modal-close:hover {
+            color: var(--text-main);
+        }
+
+        .modal-body {
+            padding: 1.5rem;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+        }
+
+        .modal-footer {
+            padding: 1.5rem;
+            border-top: 1px solid var(--border-color);
+            background-color: var(--bg-elevated);
+            display: flex;
+            flex-direction: column;
+            gap: 0.75rem;
+        }
+
+        .modal-stats {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1rem;
+            background: var(--bg-elevated);
+            padding: 1rem;
+            border-radius: var(--radius-md);
+        }
+
+        .stat-item {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .stat-label {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            font-weight: 600;
+            text-transform: uppercase;
+        }
+
+        .stat-value {
+            font-size: 1.1rem;
+            font-weight: 700;
+            color: var(--text-main);
+        }
+
+        /* Mini Slot Grid */
+        .modal-slot-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(80px, 1fr));
+            gap: 0.75rem;
+        }
+
+        .mini-slot {
+            padding: 0.75rem 0.5rem;
+            border-radius: var(--radius-md);
+            border: 1px solid var(--border-color);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            text-align: center;
+            gap: 0.4rem;
+            background: var(--bg-surface);
+            transition: var(--transition-fast);
+        }
+
+        .mini-slot:hover {
+            transform: translateY(-2px);
+        }
+
+        .mini-slot i {
+            font-size: 1.25rem;
+        }
+
+        .mini-slot span {
+            font-size: 0.7rem;
+            font-weight: 600;
+            line-height: 1.2;
+        }
+
+        .mini-slot.slot-free {
+            border-color: var(--success);
+            background: var(--success-bg);
+            color: var(--success);
+        }
+
+        .mini-slot.slot-occupied {
+            border-color: var(--danger);
+            background: var(--danger-bg);
+            color: var(--danger);
+        }
+
+        .mini-slot.slot-charging {
+            border-color: var(--info);
+            background: var(--info-bg);
+            color: var(--info);
+        }
+
+        /* Navigation Placeholder */
+        .nav-placeholder {
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 2rem;
+            background: linear-gradient(135deg, var(--bg-surface), var(--primary-light));
+            border-radius: var(--radius-md);
+            border: 1px dashed var(--primary);
+            text-align: center;
+            gap: 1rem;
+            animation: fadeIn 0.4s ease;
+        }
+
+        .nav-placeholder.active {
+            display: flex;
+        }
+
+        .nav-icon-pulse {
+            width: 60px;
+            height: 60px;
+            background: var(--primary);
+            color: white;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5rem;
+            box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.4);
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0% {
+                box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.4);
+            }
+
+            70% {
+                box-shadow: 0 0 0 20px rgba(37, 99, 235, 0);
+            }
+
+            100% {
+                box-shadow: 0 0 0 0 rgba(37, 99, 235, 0);
+            }
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(-10px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        /* ========================
+           STATIONS DISCOVERY GRID
+        ======================== */
+        .stations-toolbar {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            margin-bottom: 2.5rem;
+            flex-wrap: wrap;
+        }
+
+        .station-search-bar {
+            flex: 1;
+            min-width: 260px;
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            background: var(--bg-surface);
+            border: 1.5px solid var(--border-color);
+            border-radius: var(--radius-full);
+            padding: 0.65rem 1.25rem;
+            transition: border-color 0.2s;
+        }
+
+        .station-search-bar:focus-within {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px var(--primary-light);
+        }
+
+        .station-search-bar i {
+            color: var(--text-muted);
+            font-size: 0.9rem;
+        }
+
+        .station-search-bar input {
+            border: none;
+            background: transparent;
+            width: 100%;
+            color: var(--text-main);
+            font-size: 0.95rem;
+            font-family: inherit;
+            outline: none;
+        }
+
+        .station-search-bar input::placeholder {
+            color: var(--text-muted);
+        }
+
+        .station-filter-pills {
+            display: flex;
+            gap: 0.5rem;
+            flex-wrap: wrap;
+        }
+
+        .station-filter-sel {
+            padding: 0.65rem 1.25rem;
+            border-radius: var(--radius-full);
+            border: 1.5px solid var(--border-color);
+            background: var(--bg-surface);
+            color: var(--text-main);
+            font-family: inherit;
+            font-size: 0.9rem;
+            font-weight: 600;
+            cursor: pointer;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        .station-filter-sel:focus {
+            border-color: var(--primary);
+        }
+
+        .stations-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+            gap: 1.75rem;
+        }
+
+        /* Station card v2 */
+        .scard {
+            background: var(--bg-surface);
+            border-radius: var(--radius-xl);
+            border: 1.5px solid var(--border-color);
+            overflow: hidden;
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+            cursor: default;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .scard:hover {
+            transform: translateY(-6px);
+            box-shadow: var(--shadow-md);
+            border-color: var(--primary);
+        }
+
+        .scard-img-wrap {
+            position: relative;
+            height: 180px;
+            overflow: hidden;
+        }
+
+        .scard-img-wrap img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            transition: transform 0.5s ease;
+        }
+
+        .scard:hover .scard-img-wrap img {
+            transform: scale(1.08);
+        }
+
+        .scard-badge-open {
+            position: absolute;
+            top: 0.85rem;
+            right: 0.85rem;
+            background: var(--success);
+            color: white;
+            font-size: 0.7rem;
+            font-weight: 700;
+            padding: 0.2rem 0.65rem;
+            border-radius: var(--radius-full);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .scard-badge-closed {
+            position: absolute;
+            top: 0.85rem;
+            right: 0.85rem;
+            background: var(--danger);
+            color: white;
+            font-size: 0.7rem;
+            font-weight: 700;
+            padding: 0.2rem 0.65rem;
+            border-radius: var(--radius-full);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .scard-fast-badge {
+            position: absolute;
+            top: 0.85rem;
+            left: 0.85rem;
+            background: var(--info);
+            color: white;
+            font-size: 0.7rem;
+            font-weight: 700;
+            padding: 0.2rem 0.65rem;
+            border-radius: var(--radius-full);
+        }
+
+        .scard-body {
+            padding: 1.25rem;
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 0.75rem;
+        }
+
+        .scard-name {
+            font-size: 1.05rem;
+            font-weight: 700;
+            color: var(--text-main);
+            margin: 0;
+        }
+
+        .scard-area {
+            font-size: 0.85rem;
+            color: var(--text-muted);
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+        }
+
+        .scard-meta {
+            display: flex;
+            gap: 0.75rem;
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            flex-wrap: wrap;
+        }
+
+        .scard-meta span {
+            display: flex;
+            align-items: center;
+            gap: 0.3rem;
+        }
+
+        .scard-meta .rating-star {
+            color: #fbbf24;
+        }
+
+        .scard-slots {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 0.5rem;
+        }
+
+        .scard-slot-pill {
+            text-align: center;
+            padding: 0.5rem 0.25rem;
+            border-radius: var(--radius-md);
+            font-size: 0.75rem;
+            font-weight: 600;
+            border: 1px solid var(--border-color);
+            background: var(--bg-base);
+        }
+
+        .scard-slot-pill .pill-num {
+            display: block;
+            font-size: 1.2rem;
+            font-weight: 800;
+            margin-bottom: 0.1rem;
+        }
+
+        .scard-slot-pill.total {
+            color: var(--text-main);
+        }
+
+        .scard-slot-pill.avail {
+            color: var(--success);
+            border-color: var(--success);
+            background: var(--success-bg);
+        }
+
+        .scard-slot-pill.occ {
+            color: var(--danger);
+            border-color: var(--danger);
+            background: var(--danger-bg);
+        }
+
+        .scard-charging-types {
+            display: flex;
+            gap: 0.4rem;
+            flex-wrap: wrap;
+        }
+
+        .scard-charging-types span {
+            font-size: 0.72rem;
+            font-weight: 600;
+            padding: 0.2rem 0.6rem;
+            border-radius: var(--radius-full);
+            background: var(--bg-base);
+            border: 1px solid var(--border-color);
+            color: var(--text-muted);
+        }
+
+        .scard-footer {
+            display: flex;
+            gap: 0.5rem;
+            padding: 0 1.25rem 1.25rem;
+        }
+
+        .scard-footer .btn {
+            flex: 1;
+            padding: 0.55rem 0.5rem;
+            font-size: 0.8rem;
+            text-align: center;
+        }
+
+        @media (max-width: 600px) {
+            .stations-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .stations-toolbar {
+                flex-direction: column;
+                align-items: stretch;
+            }
+        }
+
+        /* Responsive Locator */
+        @media (max-width: 1024px) {
+            .locator-container {
+                grid-template-columns: 350px 1fr;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .locator-section {
+                height: auto;
+                min-height: 100vh;
+            }
+
+            .locator-container {
+                grid-template-columns: 1fr;
+                display: flex;
+                flex-direction: column;
+            }
+
+            .locator-map-area {
+                height: 40vh;
+                min-height: 300px;
+                order: 1;
+            }
+
+            .locator-sidebar {
+                order: 2;
+                height: auto;
+                flex: 1;
+                border-right: none;
+                border-top: 1px solid var(--border-color);
+            }
+
+            .locator-list {
+                padding: 1rem;
+            }
+        }
+
+        /* ============================
+           DASHBOARD V2: SLOT MONITORING
+        ============================ */
+        .dash-toolbar {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            margin-bottom: 2rem;
+            flex-wrap: wrap;
+        }
+
+        .dash-selector-wrap {
+            flex: 1;
+            min-width: 260px;
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            background: var(--bg-surface);
+            border: 1.5px solid var(--border-color);
+            border-radius: var(--radius-full);
+            padding: 0.65rem 1.25rem;
+            transition: border-color 0.2s;
+        }
+
+        .dash-selector-wrap:focus-within {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px var(--primary-light);
+        }
+
+        .dash-station-sel {
+            flex: 1;
+            border: none;
+            background: transparent;
+            color: var(--text-main);
+            font-family: inherit;
+            font-size: 0.95rem;
+            font-weight: 600;
+            cursor: pointer;
+            outline: none;
+        }
+
+        .dash-actions {
+            display: flex;
+            gap: 0.6rem;
+            flex-wrap: wrap;
+        }
+
+        .dash-actions .btn {
+            padding: 0.6rem 1rem;
+            font-size: 0.85rem;
+            white-space: nowrap;
+        }
+
+        /* Summary Grid V2 */
+        .dash-summary-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+            gap: 1.25rem;
+            margin-bottom: 2.5rem;
+        }
+
+        .dash-summary-card {
+            background: var(--bg-surface);
+            border: 1.5px solid var(--border-color);
+            border-radius: var(--radius-xl);
+            padding: 1.25rem 1rem;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            text-align: center;
+            gap: 0.5rem;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .dash-summary-card:hover {
+            transform: translateY(-3px);
+            box-shadow: var(--shadow-sm);
+        }
+
+        .dash-sum-icon {
+            width: 48px;
+            height: 48px;
+            border-radius: var(--radius-md);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.4rem;
+            margin-bottom: 0.25rem;
+        }
+
+        .dash-sum-num {
+            font-size: 2rem;
+            font-weight: 800;
+            line-height: 1;
+        }
+
+        .dash-sum-label {
+            font-size: 0.78rem;
+            color: var(--text-muted);
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        /* Slot Grid V2 */
+        .dash-slot-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            gap: 1.25rem;
+        }
+
+        .dash-slot-card {
+            background: var(--bg-surface);
+            border-radius: var(--radius-xl);
+            border: 1.5px solid var(--border-color);
+            padding: 1.25rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.75rem;
+            transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
+            animation: slotFadeIn 0.4s ease both;
+        }
+
+        @keyframes slotFadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(16px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .dash-slot-card:hover {
+            transform: translateY(-4px);
+            box-shadow: var(--shadow-sm);
+        }
+
+        .dash-slot-card.status-free {
+            border-color: var(--success);
+        }
+
+        .dash-slot-card.status-occupied {
+            border-color: var(--danger);
+        }
+
+        .dash-slot-card.status-charging {
+            border-color: var(--info);
+        }
+
+        .dash-slot-card.status-maintenance {
+            border-color: #9ca3af;
+        }
+
+        .dash-slot-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+        }
+
+        .dash-slot-num {
+            font-size: 1rem;
+            font-weight: 800;
+            color: var(--text-main);
+        }
+
+        .dash-slot-badge {
+            font-size: 0.68rem;
+            font-weight: 700;
+            padding: 0.2rem 0.6rem;
+            border-radius: 999px;
+            text-transform: uppercase;
+            letter-spacing: 0.3px;
+        }
+
+        .badge-free {
+            background: var(--success-bg);
+            color: var(--success);
+        }
+
+        .badge-occupied {
+            background: var(--danger-bg);
+            color: var(--danger);
+        }
+
+        .badge-charging {
+            background: var(--info-bg);
+            color: var(--info);
+        }
+
+        .badge-maintenance {
+            background: #f3f4f6;
+            color: #6b7280;
+        }
+
+        [data-theme="dark"] .badge-maintenance {
+            background: #374151;
+            color: #9ca3af;
+        }
+
+        .dash-slot-icon-row {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+
+        .dash-slot-icon {
+            width: 44px;
+            height: 44px;
+            border-radius: var(--radius-md);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.3rem;
+            flex-shrink: 0;
+        }
+
+        .icon-green {
+            background: var(--success-bg);
+            color: var(--success);
+        }
+
+        .icon-red {
+            background: var(--danger-bg);
+            color: var(--danger);
+        }
+
+        .icon-blue {
+            background: var(--info-bg);
+            color: var(--info);
+        }
+
+        .icon-gray {
+            background: #f3f4f6;
+            color: #9ca3af;
+        }
+
+        [data-theme="dark"] .icon-gray {
+            background: #374151;
+            color: #9ca3af;
+        }
+
+        .dash-slot-detail {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .dash-slot-type {
+            font-size: 0.85rem;
+            font-weight: 700;
+            color: var(--text-main);
+            line-height: 1.3;
+        }
+
+        .dash-slot-time {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            margin-top: 0.35rem;
+            line-height: 1.4;
+        }
+
+        .dash-slot-book-btn {
+            width: 100%;
+            padding: 0.45rem;
+            font-size: 0.78rem;
+            text-align: center;
+            border-radius: var(--radius-md);
+            border: 1px solid var(--primary);
+            color: var(--primary);
+            background: var(--primary-light);
+            cursor: pointer;
+            font-weight: 600;
+            transition: background 0.2s, color 0.2s;
+        }
+
+        .dash-slot-book-btn:hover {
+            background: var(--primary);
+            color: white;
+        }
+
+        @media (max-width: 640px) {
+            .dash-toolbar {
+                flex-direction: column;
+                align-items: stretch;
+            }
+
+            .dash-summary-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+
+            .dash-slot-grid {
+                grid-template-columns: 1fr 1fr;
+            }
+        }
+
+        @media (max-width: 400px) {
+            .dash-slot-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* -------------------------------------
+           DASHBOARD / SLOT MONITORING
+        -------------------------------------- */
+        .section-header {
+            text-align: center;
+            margin-bottom: 4rem;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 1rem;
+        }
+
+        .section-title {
+            font-size: 2.2rem;
+            font-weight: 700;
+            letter-spacing: -0.5px;
+        }
+
+        .section-subtitle {
+            color: var(--text-muted);
+            max-width: 600px;
+        }
+
+        /* Summary Cards */
+        .summary-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 1.5rem;
+            margin-bottom: 3rem;
+        }
+
+        .summary-card {
+            padding: 1.5rem;
+            display: flex;
+            align-items: center;
+            gap: 1.5rem;
+            border-radius: var(--radius-xl);
+        }
+
+        .summary-icon {
+            width: 56px;
+            height: 56px;
+            border-radius: var(--radius-md);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5rem;
+            background-color: var(--bg-elevated);
+        }
+
+        .summary-info h3 {
+            font-size: 2.25rem;
+            font-weight: 700;
+            line-height: 1;
+            margin-bottom: 0.2rem;
+            letter-spacing: -1px;
+        }
+
+        .summary-info p {
+            font-size: 0.9rem;
+            color: var(--text-muted);
+            font-weight: 500;
+        }
+
+        /* Slots Grid */
+        .slots-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 1.5rem;
+        }
+
+        .slot-card {
+            padding: 1.5rem;
+            display: flex;
+            flex-direction: column;
+            gap: 1.25rem;
+        }
+
+        .slot-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .slot-title {
+            font-size: 1.1rem;
+            font-weight: 600;
+        }
+
+        .badge {
+            padding: 0.35rem 0.75rem;
+            border-radius: var(--radius-full);
+            font-size: 0.75rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+        }
+
+        .badge::before {
+            content: '';
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+        }
+
+        .badge-free {
+            background: var(--success-bg);
+            color: var(--success);
+        }
+
+        .badge-free::before {
+            background: var(--success);
+            box-shadow: 0 0 6px var(--success);
+        }
+
+        .badge-occupied {
+            background: var(--danger-bg);
+            color: var(--danger);
+        }
+
+        .badge-occupied::before {
+            background: var(--danger);
+            box-shadow: 0 0 6px var(--danger);
+        }
+
+        .badge-charging {
+            background: var(--info-bg);
+            color: var(--info);
+        }
+
+        .badge-charging::before {
+            background: var(--info);
+            box-shadow: 0 0 6px var(--info);
+        }
+
+        .badge-maintenance {
+            background: rgba(100, 116, 139, 0.2);
+            color: #64748b;
+        }
+
+        [data-theme='dark'] .badge-maintenance {
+            color: #94a3b8;
+        }
+
+        .badge-maintenance::before {
+            background: #64748b;
+            box-shadow: 0 0 6px rgba(100, 116, 139, 0.6);
+        }
+
+        [data-theme='dark'] .badge-maintenance::before {
+            background: #94a3b8;
+        }
+
+        .slot-body {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            padding: 1rem 0;
+            border-top: 1px solid var(--border-color);
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .slot-icon {
+            width: 40px;
+            height: 40px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: var(--radius-md);
+            background: var(--bg-elevated);
+            font-size: 1.2rem;
+        }
+
+        .icon-green {
+            color: var(--success);
+        }
+
+        .icon-red {
+            color: var(--danger);
+        }
+
+        .icon-blue {
+            color: var(--info);
+        }
+
+        .icon-gray {
+            color: #64748b;
+        }
+
+        [data-theme='dark'] .icon-gray {
+            color: #94a3b8;
+        }
+
+        .slot-info {
+            display: flex;
+            flex-direction: column;
+            gap: 0.2rem;
+        }
+
+        .slot-info p {
+            font-size: 0.9rem;
+            font-weight: 500;
+        }
+
+        .slot-info span {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+        }
+
+        /* -------------------------------------
+           BOOKING SECTION
+        -------------------------------------- */
+        .booking-grid {
+            display: grid;
+            grid-template-columns: 3fr 2fr;
+            gap: 2rem;
+        }
+
+        .form-card {
+            padding: 3rem;
+            border-radius: var(--radius-xl);
+        }
+
+        .form-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1.5rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .form-group label {
+            font-size: 0.85rem;
+            font-weight: 600;
+            color: var(--text-main);
+        }
+
+        .form-control {
+            width: 100%;
+            padding: 0.85rem 1rem;
+            border: 1px solid var(--border-color);
+            background-color: var(--input-bg);
+            color: var(--text-main);
+            border-radius: var(--radius-md);
+            font-size: 0.95rem;
+            font-family: var(--font-sans);
+            transition: var(--transition-fast);
+        }
+
+        .form-control:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px var(--primary-light);
+        }
+
+        .booking-summary {
+            padding: 2.5rem;
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+            border-radius: var(--radius-xl);
+        }
+
+        .summary-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding-bottom: 1rem;
+            border-bottom: 1px dashed var(--border-color);
+        }
+
+        .summary-item:last-child {
+            border-bottom: none;
+            padding-bottom: 0;
+            margin-top: auto;
+            padding-top: 1.5rem;
+            border-top: 1px solid var(--border-color);
+        }
+
+        .summary-label {
+            color: var(--text-muted);
+            font-size: 0.9rem;
+        }
+
+        .summary-value {
+            font-weight: 600;
+            color: var(--text-main);
+        }
+
+        /* -------------------------------------
+           BLOGS SECTION (PREMIUM)
+        -------------------------------------- */
+        .blogs-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+            gap: 2.5rem;
+        }
+
+        .blog-card {
+            display: flex;
+            flex-direction: column;
+            padding: 0;
+            /* Remove default card padding */
+            height: 100%;
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-xl);
+            overflow: hidden;
+        }
+
+        .blog-img-wrapper {
+            position: relative;
+            width: 100%;
+            height: 220px;
+            overflow: hidden;
+            border-bottom: 1px solid var(--border-color);
+            background: linear-gradient(135deg, var(--primary), #8b5cf6);
+        }
+
+        .img-fallback {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            z-index: 1;
+            transition: transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
+        }
+
+        .img-fallback i {
+            font-size: 2.5rem;
+            margin-bottom: 0.5rem;
+            opacity: 0.9;
+        }
+
+        .img-fallback span {
+            font-size: 1.1rem;
+            font-weight: 600;
+            opacity: 0.9;
+        }
+
+        .blog-img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            position: relative;
+            z-index: 2;
+            transition: transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.3s ease;
+        }
+
+        .blog-card:hover .blog-img,
+        .blog-card:hover .img-fallback {
+            transform: scale(1.05);
+        }
+
+        .blog-badge {
+            position: absolute;
+            top: 1.25rem;
+            left: 1.25rem;
+            background-color: var(--primary);
+            color: #fff;
+            padding: 0.3rem 0.8rem;
+            border-radius: var(--radius-full);
+            font-size: 0.75rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.2);
+            z-index: 10;
+        }
+
+        .blog-content {
+            padding: 2rem;
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+            flex: 1;
+        }
+
+        .blog-meta {
+            display: flex;
+            align-items: center;
+            gap: 1.25rem;
+            font-size: 0.85rem;
+            color: var(--text-muted);
+            font-weight: 500;
+        }
+
+        .blog-meta span {
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+        }
+
+        .blog-title {
+            font-size: 1.25rem;
+            font-weight: 700;
+            line-height: 1.4;
+            color: var(--text-main);
+        }
+
+        .blog-desc {
+            font-size: 0.95rem;
+            color: var(--text-muted);
+            line-height: 1.6;
+            margin-bottom: 1rem;
+        }
+
+        .blog-link.btn-glow {
+            margin-top: auto;
+            color: var(--primary);
+            font-weight: 600;
+            font-size: 0.95rem;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.6rem 1.2rem;
+            background: var(--primary-light);
+            border-radius: var(--radius-full);
+            width: max-content;
+            transition: var(--transition-smooth);
+        }
+
+        .blog-link.btn-glow:hover {
+            background: var(--primary);
+            color: #fff;
+            box-shadow: 0 0 15px var(--primary-light);
+            transform: translateX(4px);
+        }
+
+        /* -------------------------------------
+           CONTACT SECTION
+        -------------------------------------- */
+        .contact-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 2rem;
+        }
+
+        .contact-info-cards {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1.5rem;
+        }
+
+        .contact-card {
+            padding: 1.5rem;
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+            border-radius: var(--radius-xl);
+        }
+
+        .contact-icon {
+            width: 48px;
+            height: 48px;
+            border-radius: var(--radius-md);
+            background-color: var(--primary-light);
+            color: var(--primary);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.2rem;
+        }
+
+        .contact-card h4 {
+            font-size: 1rem;
+            font-weight: 600;
+        }
+
+        .contact-card p {
+            font-size: 0.9rem;
+            color: var(--text-muted);
+            line-height: 1.5;
+        }
+
+        /* -------------------------------------
+           FOOTER
+        -------------------------------------- */
+        footer {
+            background-color: var(--bg-surface);
+            border-top: 1px solid var(--border-color);
+            padding: 5rem 0 2rem 0;
+            position: relative;
+            z-index: 2;
+        }
+
+        .footer-grid {
+            display: grid;
+            grid-template-columns: 2fr 1fr 1fr 1fr;
+            gap: 3rem;
+            margin-bottom: 4rem;
+        }
+
+        .footer-brand p {
+            color: var(--text-muted);
+            font-size: 0.95rem;
+            margin-top: 1rem;
+            max-width: 300px;
+        }
+
+        .footer-links h4 {
+            font-size: 1rem;
+            font-weight: 600;
+            margin-bottom: 1.25rem;
+        }
+
+        .footer-links ul {
+            display: flex;
+            flex-direction: column;
+            gap: 0.75rem;
+        }
+
+        .footer-links a {
+            color: var(--text-muted);
+            font-size: 0.95rem;
+            transition: var(--transition-fast);
+        }
+
+        .footer-links a:hover {
+            color: var(--primary);
+        }
+
+        .footer-bottom {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding-top: 2rem;
+            border-top: 1px solid var(--border-color);
+            font-size: 0.9rem;
+            color: var(--text-muted);
+        }
+
+        .social-links {
+            display: flex;
+            gap: 1rem;
+        }
+
+        .social-links a {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            background-color: var(--bg-elevated);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--text-main);
+            transition: var(--transition-fast);
+        }
+
+        .social-links a:hover {
+            background-color: var(--primary);
+            color: white;
+            transform: translateY(-2px);
+        }
+
+        /* -------------------------------------
+           ANIMATIONS & MICRO-INTERACTIONS
+        -------------------------------------- */
+        /* Reveal Base */
+        .reveal {
+            opacity: 0;
+            transition: opacity 1s cubic-bezier(0.16, 1, 0.3, 1), transform 1s cubic-bezier(0.16, 1, 0.3, 1);
+            will-change: opacity, transform;
+        }
+
+        .reveal.visible {
+            opacity: 1;
+            transform: translate(0) scale(1);
+        }
+
+        /* Specific Reveal Types */
+        .fade-up {
+            transform: translateY(50px);
+        }
+
+        .slide-left {
+            transform: translateX(-60px);
+        }
+
+        .slide-right {
+            transform: translateX(60px);
+        }
+
+        .scale-in {
+            transform: scale(0.92);
+        }
+
+        .slow-fade {
+            transform: translateY(20px);
+            transition-duration: 1.5s;
+        }
+
+        /* Responsive Design */
+        @media (max-width: 1024px) {
+
+            .hero-grid,
+            .booking-grid,
+            .contact-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .nav-searches {
+                display: none;
+            }
+
+            .summary-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .footer-grid {
+                grid-template-columns: 1fr 1fr;
+            }
+
+            .curved-top {
+                margin-top: 0;
+                border-radius: 0;
+                padding-top: 4rem;
+            }
+
+            .hero {
+                padding-top: calc(var(--nav-height) + 2rem);
+                min-height: auto;
+                align-items: flex-start;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .nav-links {
+                display: none;
+                position: absolute;
+                top: var(--nav-height);
+                left: 0;
+                width: 100%;
+                background-color: var(--bg-surface);
+                border-bottom: 1px solid var(--border-color);
+                flex-direction: column;
+                gap: 0;
+                padding: 1rem 0;
+                box-shadow: var(--shadow-md);
+            }
+
+            .nav-links.active {
+                display: flex;
+            }
+
+            .nav-links a {
+                padding: 1rem 2rem;
+            }
+
+            .mobile-menu-btn {
+                display: block;
+            }
+
+            .btn-login {
+                display: none;
+            }
+
+            .hero-title {
+                font-size: 2.5rem;
+            }
+
+            .footer-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .contact-info-cards {
+                grid-template-columns: 1fr;
+            }
+
+            .form-row {
+                grid-template-columns: 1fr;
+            }
+
+            .footer-bottom {
+                flex-direction: column;
+                gap: 1rem;
+                text-align: center;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <!-- 🧭 Header / Navbar -->
+    <header class="header" id="header">
+        <div class="container nav-container">
+            <a href="#" class="logo">
+                <i class="fa-solid fa-bolt"></i> VoltDash
+            </a>
+
+            <ul class="nav-links" id="navLinks">
+                <li><a href="#home">Home</a></li>
+                <li><a href="#locator">Discover Stations</a></li>
+                <li><a href="#booking">Booking</a></li>
+                <li><a href="#blogs">Blogs</a></li>
+                <li><a href="#contact">Contact</a></li>
+            </ul>
+
+            <div class="nav-searches">
+                <div class="search-box">
+                    <i class="fa-solid fa-location-dot"></i>
+                    <input type="text" placeholder="Search station near you...">
+                </div>
+                <div class="search-box">
+                    <i class="fa-solid fa-magnifying-glass"></i>
+                    <input type="text" placeholder="Search page sections...">
+                </div>
+            </div>
+
+            <div class="nav-actions">
+                <button class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle Theme">
+                    <i class="fa-regular fa-moon" id="themeIcon"></i>
+                </button>
+                <button class="btn btn-primary btn-login">Login / Sign Up</button>
+                <button class="mobile-menu-btn" onclick="toggleMobileMenu()">
+                    <i class="fa-solid fa-bars"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main>
+        <!-- 🚀 Hero Section -->
+        <section id="home" class="hero" style="background-color: var(--bg-surface);">
+            <div class="parallax-bg"></div>
+            <div class="container hero-grid">
+                <!-- Fade in + Slide up -->
+                <div class="hero-content reveal fade-up">
+                    <h1 class="hero-title">Smart EV Charging <span>Made Easy</span></h1>
+                    <p class="hero-subtitle">
+                        Find top-rated charging stations, monitor live slot availability, and book your spot instantly.
+                        The future of electric vehicle charging is here.
+                    </p>
+                    <div class="hero-actions reveal fade-up" style="transition-delay: 0.3s;">
+                        <a href="#booking" class="btn btn-primary">Book Now</a>
+                        <a href="#locator" class="btn btn-outline">Explore Stations</a>
+                    </div>
+                </div>
+
+                <!-- Slide up map -->
+                <div class="hero-map-card card reveal fade-up" style="padding: 0; gap: 0; transition-delay: 0.2s;">
+                    <!-- The Interactive Map -->
+                    <div id="evMap"></div>
+
+                    <!-- Search Overlay -->
+                    <div class="map-search-overlay glass-panel">
+                        <div class="map-search">
+                            <i class="fa-solid fa-location-crosshairs" style="color: var(--primary);"></i>
+                            <input type="text" placeholder="Search nearby stations...">
+                            <button class="btn btn-primary map-search-btn">Search</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 📍 Section: Charging Stations Discovery -->
+        <section id="locator" class="section-padding" style="background-color: var(--bg-base);">
+            <div class="container">
+                <!-- Section Header -->
+                <div class="section-header reveal fade-up">
+                    <h2 class="section-title">Find the Best Charging Station Near You</h2>
+                    <p class="section-subtitle">Compare stations, check live slot availability, and navigate instantly.
+                    </p>
+                </div>
+
+                <!-- Search & Filter Bar -->
+                <div class="stations-toolbar reveal fade-up" style="transition-delay: 0.1s;">
+                    <div class="station-search-bar">
+                        <i class="fa-solid fa-search"></i>
+                        <input type="text" id="stationSearchInput" placeholder="Search by station name or area..."
+                            oninput="filterStations()">
+                    </div>
+                    <div class="station-filter-pills">
+                        <select id="stationFilterSelect" onchange="filterStations()" class="station-filter-sel">
+                            <option value="all">All Stations</option>
+                            <option value="available">Available Only</option>
+                            <option value="fast">Fast Charging</option>
+                            <option value="nearest">Nearest First</option>
+                            <option value="rated">Highest Rated</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Station Cards Grid -->
+                <div class="stations-grid" id="stationsGridContainer">
+                    <!-- JS-rendered cards will appear here -->
+                </div>
+
+                <!-- No results message -->
+                <div id="noStationsMsg"
+                    style="display:none; text-align:center; padding: 3rem; color: var(--text-muted);">
+                    <i class="fa-solid fa-magnifying-glass"
+                        style="font-size: 2rem; margin-bottom: 1rem; display: block;"></i>
+                    No stations found matching your search.
+                </div>
+            </div>
+        </section>
+
+        <!-- View Slots Modal -->
+        <div class="modal-overlay" id="slotsModal" onclick="closeSlotsModal()">
+            <div class="station-modal" onclick="event.stopPropagation()" style="max-width: 480px;">
+                <div class="modal-header">
+                    <div>
+                        <h3 style="font-size: 1.25rem; font-weight: 700; color: var(--text-main);" id="slotsModalTitle">
+                            Station Slots</h3>
+                        <p style="font-size: 0.85rem; color: var(--text-muted); margin-top: 0.2rem;"
+                            id="slotsModalMeta"></p>
+                    </div>
+                    <button class="modal-close" onclick="closeSlotsModal()"><i class="fa-solid fa-xmark"></i></button>
+                </div>
+                <div class="modal-body" id="slotsModalBody" style="gap: 1.25rem;">
+                    <!-- Injected by JS -->
+                </div>
+                <div class="modal-footer">
+                    <a href="#booking" class="btn btn-primary" style="width: 100%; text-align: center;"
+                        onclick="closeSlotsModal()">
+                        <i class="fa-solid fa-calendar-check"></i> Book a Slot
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <!-- Navigate Modal -->
+        <div class="modal-overlay" id="navigateModal" onclick="closeNavigateModal()">
+            <div class="station-modal" onclick="event.stopPropagation()" style="max-width: 420px;">
+                <div class="modal-header">
+                    <div>
+                        <h3 style="font-size: 1.2rem; font-weight: 700; color: var(--text-main);">Navigate to Station
+                        </h3>
+                        <p style="font-size: 0.85rem; color: var(--text-muted); margin-top: 0.2rem;"
+                            id="navigateModalStation"></p>
+                    </div>
+                    <button class="modal-close" onclick="closeNavigateModal()"><i
+                            class="fa-solid fa-xmark"></i></button>
+                </div>
+                <div class="modal-body" style="align-items: center; text-align: center; padding: 2rem 1.5rem;">
+                    <div class="nav-icon-pulse" style="margin-bottom: 1.5rem;"><i
+                            class="fa-solid fa-location-arrow"></i></div>
+                    <h4 style="color: var(--text-main); margin-bottom: 0.75rem;">Google Maps Navigation Ready</h4>
+                    <p style="font-size: 0.9rem; color: var(--text-muted);">Real-time route calculation, turn-by-turn
+                        navigation, and ETA will appear here when Google Maps API is connected.</p>
+                </div>
+                <div class="modal-footer">
+                    <button class="btn btn-outline" style="width: 100%;" onclick="closeNavigateModal()"><i
+                            class="fa-solid fa-xmark"></i> Close</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Booking Popup Modal -->
+        <div class="modal-overlay" id="bookingPopupModal" onclick="closeBookingPopup()">
+            <div class="station-modal" onclick="event.stopPropagation()" style="max-width: 400px;">
+                <div class="modal-header">
+                    <div>
+                        <h3 style="font-size: 1.2rem; font-weight: 700; color: var(--text-main);">Book a Slot</h3>
+                    </div>
+                    <button class="modal-close" onclick="closeBookingPopup()"><i class="fa-solid fa-xmark"></i></button>
+                </div>
+                <div class="modal-body" style="align-items: center; text-align: center; padding: 2rem 1.5rem;">
+                    <div
+                        style="width: 64px; height: 64px; background: var(--primary-light); border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 1.5rem; font-size: 1.75rem; color: var(--primary);">
+                        <i class="fa-solid fa-calendar-check"></i>
+                    </div>
+                    <h4 style="color: var(--text-main); margin-bottom: 0.75rem;">Booking Feature Ready</h4>
+                    <p style="font-size: 0.9rem; color: var(--text-muted);">This feature is ready for <strong>Firebase
+                            integration</strong>. Connect your database to enable real-time slot booking, user
+                        authentication, and payment processing.</p>
+                </div>
+                <div class="modal-footer" style="flex-direction: row; gap: 0.75rem;">
+                    <button class="btn btn-outline" style="flex: 1;" onclick="closeBookingPopup()">Close</button>
+                    <a href="#booking" class="btn btn-primary" style="flex: 2; text-align: center;"
+                        onclick="closeBookingPopup()">Go to Booking Form</a>
+                </div>
+            </div>
+        </div>
+
+
+
+        <!-- 📊 Section 3: Slot Monitoring Dashboard -->
+        <section id="dashboard" class="section-padding curved-top" style="background-color: var(--bg-elevated);">
+            <div class="container">
+
+                <!-- Dashboard Header -->
+                <div class="section-header reveal fade-up" style="margin-bottom: 2rem;">
+                    <div style="display: flex; flex-direction: column; align-items: center; gap: 0.75rem; width: 100%;">
+                        <div
+                            style="display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; justify-content: center;">
+                            <h2 class="section-title" style="margin: 0;" id="dashboardTitle">Live Slot Monitoring</h2>
+                            <span id="dashboardLiveBadge"
+                                style="font-size: 0.7rem; font-weight: 700; background: var(--success); color: white; padding: 0.2rem 0.6rem; border-radius: 999px; text-transform: uppercase; letter-spacing: 0.5px; display: none;">●
+                                Live</span>
+                        </div>
+                        <p class="section-subtitle" id="dashboardSubtitle" style="margin: 0;">Select a station below to
+                            view its real-time slot telemetry.</p>
+                        <p id="dashLastUpdated" style="font-size: 0.82rem; color: var(--text-muted); display: none;">
+                            <i class="fa-solid fa-clock"></i> Last Updated: <span id="dashLastUpdatedTime">Just
+                                now</span>
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Station Selector + Action Bar -->
+                <div class="dash-toolbar reveal fade-up" style="transition-delay: 0.1s;">
+                    <div class="dash-selector-wrap">
+                        <i class="fa-solid fa-charging-station" style="color: var(--primary);"></i>
+                        <select id="dashStationSelect" class="dash-station-sel" onchange="loadDashStation(this.value)">
+                            <option value="">— Select a Charging Station —</option>
+                            <option value="tech_park">Madhapur Station (4 Slots)</option>
+                            <option value="downtown">Hyderabad Station (6 Slots)</option>
+                            <option value="airport">King Koti Station (8 Slots)</option>
+                            <option value="greenways">Abids Station (5 Slots)</option>
+                        </select>
+                    </div>
+                    <div class="dash-actions" id="dashActions" style="display: none;">
+                        <button class="btn btn-outline" onclick="refreshDashboard()">
+                            <i class="fa-solid fa-arrows-rotate" id="refreshIcon"></i> Refresh
+                        </button>
+                        <button class="btn btn-outline" onclick="openSlotsModal(window._activeDashStationId)">
+                            <i class="fa-solid fa-eye"></i> View Station
+                        </button>
+                        <button class="btn btn-primary" onclick="bookAvailableSlot()">
+                            <i class="fa-solid fa-calendar-check"></i> Book Available Slot
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Empty State Placeholder -->
+                <div id="dashEmptyState" style="text-align: center; padding: 4rem 1rem; color: var(--text-muted);">
+                    <div
+                        style="width:80px;height:80px;background:var(--bg-surface);border:2px dashed var(--border-color);border-radius:50%;display:flex;align-items:center;justify-content:center;margin:0 auto 1.5rem;font-size:2rem;color:var(--primary);">
+                        <i class="fa-solid fa-charging-station"></i>
+                    </div>
+                    <h4 style="color:var(--text-main);margin-bottom:0.5rem;">Select a Station to Start</h4>
+                    <p style="font-size:0.9rem;">Choose from the dropdown above or click a station card in the Discover
+                        section.</p>
+                </div>
+
+                <!-- Summary Cards Grid -->
+                <div class="dash-summary-grid" id="dashSummaryGrid" style="display: none;"></div>
+
+                <!-- Slot Grid -->
+                <div id="dashSlotGridWrap" style="display: none;">
+                    <h3 id="dashSlotHeading"
+                        style="font-size:1.1rem;font-weight:700;color:var(--text-main);margin-bottom:1.25rem;display:flex;align-items:center;gap:0.5rem;">
+                        <i class="fa-solid fa-table-cells" style="color:var(--primary);"></i> Live Slot Grid
+                    </h3>
+                    <div class="dash-slot-grid" id="dashSlotGrid"></div>
+                </div>
+
+            </div>
+        </section>
+
+
+
+        <!-- 📅 Section 3: Booking Section -->
+        <section id="booking" class="section-padding curved-top" style="background-color: var(--bg-surface);">
+            <div class="parallax-bg" style="opacity: 0.3;"></div>
+            <div class="container">
+                <div class="section-header reveal fade-up">
+                    <h2 class="section-title">Reserve a Charging Slot</h2>
+                    <p class="section-subtitle">Secure your spot in advance to avoid waiting times at the station.</p>
+                </div>
+
+                <div class="booking-grid">
+                    <!-- Booking Form -->
+                    <div class="card form-card reveal scale-in">
+                        <form onsubmit="event.preventDefault(); alert('Booking Confirmed successfully!');">
+                            <div class="form-group">
+                                <label>Select Station</label>
+                                <select class="form-control" required>
+                                    <option value="" disabled selected>Choose a nearby station...</option>
+                                    <!-- Populated dynamically -->
+                                </select>
+                            </div>
+
+                            <div class="form-row">
+                                <div class="form-group" style="margin-bottom: 0;">
+                                    <label>Date</label>
+                                    <input type="date" class="form-control" required id="bookingDate">
+                                </div>
+                                <div class="form-group" style="margin-bottom: 0;">
+                                    <label>Time</label>
+                                    <input type="time" class="form-control" required>
+                                </div>
+                            </div>
+
+                            <div class="form-row">
+                                <div class="form-group" style="margin-bottom: 0;">
+                                    <label>Select Slot</label>
+                                    <select class="form-control" required>
+                                        <option value="" disabled selected>Available slots...</option>
+                                        <option>Slot 1 (Standard AC)</option>
+                                        <option>Slot 3 (DC Fast)</option>
+                                    </select>
+                                </div>
+                                <div class="form-group" style="margin-bottom: 0;">
+                                    <label>Vehicle Number</label>
+                                    <input type="text" class="form-control" placeholder="e.g. MH 12 AB 1234" required>
+                                </div>
+                            </div>
+
+                            <button type="submit" class="btn btn-primary"
+                                style="width: 100%; margin-top: 1rem; padding: 1rem;">
+                                Book Now
+                            </button>
+                        </form>
+                    </div>
+
+                    <!-- Booking Summary -->
+                    <div class="card booking-summary reveal fade-up" style="transition-delay: 0.2s;">
+                        <h3 style="font-size: 1.25rem;">Booking Summary</h3>
+
+                        <div style="display: flex; flex-direction: column; flex: 1;">
+                            <div class="summary-item">
+                                <span class="summary-label">Selected Station</span>
+                                <span class="summary-value">Madhapur Station</span>
+                            </div>
+                            <div class="summary-item">
+                                <span class="summary-label">Date & Time</span>
+                                <span class="summary-value" id="summaryDateTime">Today, 14:30</span>
+                            </div>
+                            <div class="summary-item">
+                                <span class="summary-label">Slot Type</span>
+                                <span class="summary-value">DC Fast (150kW)</span>
+                            </div>
+
+                            <div class="summary-item">
+                                <span class="summary-label"
+                                    style="font-size: 1rem; color: var(--text-main); font-weight: 500;">Estimated
+                                    Cost</span>
+                                <span class="summary-value"
+                                    style="font-size: 1.5rem; color: var(--primary);">₹450.00</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 📰 Section 4: Blogs Section (Premium Upgrade) -->
+        <section id="blogs" class="section-padding curved-top" style="background-color: var(--bg-elevated);">
+            <div class="container">
+                <div class="section-header reveal fade-up">
+                    <h2 class="section-title">Latest Insights & News</h2>
+                    <p class="section-subtitle">Stay updated with the latest trends and tips in the EV ecosystem.</p>
+                </div>
+
+                <div class="blogs-grid">
+                    <!-- Blog 1: Slide from Left -->
+                    <div class="card blog-card reveal slide-left stagger-item">
+                        <div class="blog-img-wrapper">
+                            <div class="img-fallback">
+                                <i class="fa-solid fa-bolt"></i>
+                                <span>EV Insights</span>
+                            </div>
+                            <img src="https://images.unsplash.com/photo-1593941707882-a5bba14938c7?w=800&q=80"
+                                alt="Future of EV Charging" class="blog-img" loading="lazy"
+                                onerror="this.style.opacity='0'">
+                            <span class="blog-badge">Future Tech</span>
+                        </div>
+                        <div class="blog-content">
+                            <div class="blog-meta">
+                                <span style="display: flex; align-items: center; gap: 0.4rem;"><i class="fa-regular fa-user"></i> Sarah Jenkins</span>
+                                <span style="display: flex; align-items: center; gap: 0.4rem;"><i class="fa-regular fa-calendar"></i> Oct 12, 2026</span>
+                            </div>
+                            <h3 class="blog-title">Future of EV Charging Infrastructure</h3>
+                            <p class="blog-desc">Explore how expanding public infrastructure and solid-state batteries
+                                accelerate the adoption of electric vehicles globally.</p>
+                            <a href="#" class="blog-link btn-glow">Read More <i class="fa-solid fa-arrow-right"></i></a>
+                        </div>
+                    </div>
+
+                    <!-- Blog 2: Fade Up Center -->
+                    <div class="card blog-card reveal fade-up stagger-item">
+                        <div class="blog-img-wrapper">
+                            <div class="img-fallback">
+                                <i class="fa-solid fa-car-battery"></i>
+                                <span>EV Insights</span>
+                            </div>
+                            <img src="https://images.unsplash.com/photo-1647166545674-ce28ce93bdca?w=800&q=80"
+                                alt="How Fast Charging Works" class="blog-img" loading="lazy"
+                                onerror="this.style.opacity='0'">
+                            <span class="blog-badge">Charging</span>
+                        </div>
+                        <div class="blog-content">
+                            <div class="blog-meta">
+                                <span style="display: flex; align-items: center; gap: 0.4rem;"><i class="fa-regular fa-user"></i> David Chen</span>
+                                <span style="display: flex; align-items: center; gap: 0.4rem;"><i class="fa-regular fa-calendar"></i> Oct 10, 2026</span>
+                            </div>
+                            <h3 class="blog-title">How Fast Charging Works</h3>
+                            <p class="blog-desc">A deep dive into DC fast charging technology, voltage limits, and how
+                                your car manages rapid energy delivery.</p>
+                            <a href="#" class="blog-link btn-glow">Read More <i class="fa-solid fa-arrow-right"></i></a>
+                        </div>
+                    </div>
+
+                    <!-- Blog 3: Slide from Right -->
+                    <div class="card blog-card reveal slide-right stagger-item">
+                        <div class="blog-img-wrapper">
+                            <div class="img-fallback">
+                                <i class="fa-solid fa-plug-circle-bolt"></i>
+                                <span>EV Insights</span>
+                            </div>
+                            <img src="https://images.unsplash.com/photo-1620714223084-8fcacc2dbe4d?w=800&q=80"
+                                alt="Best Tips to Improve EV Battery Life" class="blog-img" loading="lazy"
+                                onerror="this.style.opacity='0'">
+                            <span class="blog-badge">Tips</span>
+                        </div>
+                        <div class="blog-content">
+                            <div class="blog-meta">
+                                <span style="display: flex; align-items: center; gap: 0.4rem;"><i class="fa-regular fa-user"></i> Elena Martinez</span>
+                                <span style="display: flex; align-items: center; gap: 0.4rem;"><i class="fa-regular fa-calendar"></i> Oct 08, 2026</span>
+                            </div>
+                            <h3 class="blog-title">Best Tips to Improve EV Battery Life</h3>
+                            <p class="blog-desc">Optimize your daily charging habits, understand the 20-80 rule, and
+                                preserve your EV battery health for years.</p>
+                            <a href="#" class="blog-link btn-glow">Read More <i class="fa-solid fa-arrow-right"></i></a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 📞 Section 5: Contact Section -->
+        <section id="contact" class="section-padding curved-top" style="background-color: var(--bg-surface);">
+            <div class="parallax-bg" style="opacity: 0.2; transform: rotate(180deg);"></div>
+            <div class="container">
+                <div class="section-header reveal fade-up">
+                    <h2 class="section-title">Get in Touch</h2>
+                    <p class="section-subtitle">Have questions or need support? Our team is here to help you 24/7.</p>
+                </div>
+
+                <div class="contact-grid">
+                    <div class="contact-info-cards reveal fade-up">
+                        <div class="card contact-card">
+                            <div class="contact-icon"><i class="fa-solid fa-phone"></i></div>
+                            <div>
+                                <h4>Phone Number</h4>
+                                <p>+91 98765 43210<br>Toll-Free: 1800-EV-DASH</p>
+                            </div>
+                        </div>
+                        <div class="card contact-card">
+                            <div class="contact-icon"><i class="fa-solid fa-envelope"></i></div>
+                            <div>
+                                <h4>Email Address</h4>
+                                <p>support@voltdash.io<br>partners@voltdash.io</p>
+                            </div>
+                        </div>
+                        <div class="card contact-card">
+                            <div class="contact-icon"><i class="fa-solid fa-location-dot"></i></div>
+                            <div>
+                                <h4>Office Location</h4>
+                                <p>1 Innovation Drive,<br>Tech City, Hyderabad Station 50001</p>
+                            </div>
+                        </div>
+                        <div class="card contact-card">
+                            <div class="contact-icon"><i class="fa-regular fa-clock"></i></div>
+                            <div>
+                                <h4>Support Hours</h4>
+                                <p>Monday - Sunday<br>24/7 Dedicated Support</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card form-card reveal fade-up" style="transition-delay: 0.2s;">
+                        <h3 style="margin-bottom: 1.5rem; font-size: 1.25rem;">Send us a Message</h3>
+                        <form onsubmit="event.preventDefault(); alert('Message Sent!'); this.reset();">
+                            <div class="form-group">
+                                <label>Full Name</label>
+                                <input type="text" class="form-control" required>
+                            </div>
+                            <div class="form-group">
+                                <label>Email Address</label>
+                                <input type="email" class="form-control" required>
+                            </div>
+                            <div class="form-group">
+                                <label>Your Message</label>
+                                <textarea class="form-control" rows="4" required style="resize: vertical;"></textarea>
+                            </div>
+                            <button type="submit" class="btn btn-primary" style="width: 100%;">Send Message</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- 🏁 Footer -->
+    <footer class="reveal slow-fade">
+        <div class="container">
+            <div class="footer-grid">
+                <div class="footer-brand">
+                    <a href="#" class="logo">
+                        <i class="fa-solid fa-bolt"></i> VoltDash
+                    </a>
+                    <p>Empowering the transition to sustainable mobility through smart, reliable, and accessible EV
+                        charging infrastructure.</p>
+                </div>
+
+                <div class="footer-links">
+                    <h4>Quick Links</h4>
+                    <ul>
+                        <li><a href="#home">Home</a></li>
+                        <li><a href="#dashboard">Stations</a></li>
+                        <li><a href="#booking">Book a Slot</a></li>
+                        <li><a href="#blogs">Read our Blog</a></li>
+                    </ul>
+                </div>
+
+                <div class="footer-links">
+                    <h4>Legal</h4>
+                    <ul>
+                        <li><a href="#">Privacy Policy</a></li>
+                        <li><a href="#">Terms & Conditions</a></li>
+                        <li><a href="#">Cookie Policy</a></li>
+                        <li><a href="#">Refund Policy</a></li>
+                    </ul>
+                </div>
+
+                <div class="footer-links">
+                    <h4>Follow Us</h4>
+                    <div class="social-links">
+                        <a href="#"><i class="fa-brands fa-twitter"></i></a>
+                        <a href="#"><i class="fa-brands fa-linkedin-in"></i></a>
+                        <a href="#"><i class="fa-brands fa-instagram"></i></a>
+                        <a href="#"><i class="fa-brands fa-facebook-f"></i></a>
+                    </div>
+                </div>
+            </div>
+
+            <div class="footer-bottom">
+                <p>&copy; 2026 VoltDash EV Technologies. All rights reserved.</p>
+                <p>Designed with precision for a greener future.</p>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Consolidated JavaScript Logic -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/12.12.0/firebase-app.js";
+        import { getDatabase, ref, onValue, update } from "https://www.gstatic.com/firebasejs/12.12.0/firebase-database.js";
+
+        // --- Data Definitions (from data/stations.js) ---
+        const stationsData = [
+            { id: "tech_park", name: "Madhapur Station", address: "Sector 4, Innovation Drive", image: "https://images.unsplash.com/photo-1558618666-fcd25c85cd64?w=800&q=80", lat: 12.9716, lng: 77.5946, distance: 1.2, rating: 4.8, reviews: 120, open: true, fastCharger: true, chargingTypes: ["CCS", "Type 2", "DC Fast"], price: "₹18/kWh", waitTime: "5 mins", amenities: ["Cafe", "Restroom", "WiFi", "Parking"], slots: [], totalSlots: 0, availableSlots: 0, occupiedSlots: 0 },
+            { id: "downtown", name: "Hyderabad Station", address: "City Center Mall Basement", image: "https://images.unsplash.com/photo-1593941707882-a5bba14938c7?w=800&q=80", lat: 12.9650, lng: 77.5800, distance: 3.5, rating: 4.9, reviews: 340, open: true, fastCharger: true, chargingTypes: ["DC Fast", "CCS"], price: "₹22/kWh", waitTime: "15 mins", amenities: ["Mall", "Restroom", "Parking"], slots: [], totalSlots: 0, availableSlots: 0, occupiedSlots: 0 },
+            { id: "greenways", name: "Abids Station", address: "Highway 45 Rest Stop", image: "https://images.unsplash.com/photo-1647166545674-ce28ce93bdca?w=800&q=80", lat: 12.9550, lng: 77.6100, distance: 8.0, rating: 4.5, reviews: 89, open: false, fastCharger: false, chargingTypes: ["AC", "Type 2"], price: "₹15/kWh", waitTime: "Full", amenities: ["Restroom", "Cafe"], slots: [], totalSlots: 0, availableSlots: 0, occupiedSlots: 0 },
+            { id: "airport", name: "King Koti Station", address: "Terminal 2, Arrivals Level", image: "https://images.unsplash.com/photo-1615799998603-7c6270a45196?w=800&q=80", lat: 12.9800, lng: 77.6200, distance: 12.0, rating: 4.7, reviews: 215, open: true, fastCharger: true, chargingTypes: ["CCS", "CHAdeMO", "DC Fast"], price: "₹20/kWh", waitTime: "10 mins", amenities: ["Airport", "Lounge", "Parking"], slots: [], totalSlots: 0, availableSlots: 0, occupiedSlots: 0 }
+        ];
+
+        const stationMapping = {
+            "station1": "tech_park",
+            "station2": "downtown",
+            "station3": "greenways",
+            "station4": "airport"
+        };
+
+        const dashStatusMeta = {
+            free: { label: "Free", badgeCls: "badge-free", iconCls: "icon-green", icon: "fa-battery-full", cardCls: "status-free" },
+            occupied: { label: "Occupied", badgeCls: "badge-occupied", iconCls: "icon-red", icon: "fa-battery-quarter", cardCls: "status-occupied" },
+            charging: { label: "Charging", badgeCls: "badge-charging", iconCls: "icon-blue", icon: "fa-bolt", cardCls: "status-charging" },
+            maintenance: { label: "Maintenance", badgeCls: "badge-maintenance", iconCls: "icon-gray", icon: "fa-wrench", cardCls: "status-maintenance" }
+        };
+
+        // --- Theme Management (from utils/theme.js) ---
+        const updateThemeIcon = (theme) => {
+            const icon = document.getElementById('themeIcon');
+            if (!icon) return;
+            if (theme === 'dark') {
+                icon.classList.replace('fa-moon', 'fa-sun');
+                icon.classList.replace('fa-regular', 'fa-solid');
+            } else {
+                icon.classList.replace('fa-sun', 'fa-moon');
+                icon.classList.replace('fa-solid', 'fa-regular');
+            }
+        };
+
+        const initTheme = () => {
+            const savedTheme = localStorage.getItem('theme') || 'light';
+            document.documentElement.setAttribute('data-theme', savedTheme);
+            updateThemeIcon(savedTheme);
+        };
+
+        const toggleTheme = () => {
+            const currentTheme = document.documentElement.getAttribute('data-theme');
+            const newTheme = currentTheme === 'light' ? 'dark' : 'light';
+            document.documentElement.setAttribute('data-theme', newTheme);
+            localStorage.setItem('theme', newTheme);
+            updateThemeIcon(newTheme);
+        };
+
+        // --- Map Management (from utils/map.js) ---
+        let heroMapInstance = null;
+        let mapMarkers = {};
+
+        const updateMarkerPopup = (id, stationsData) => {
+            const marker = mapMarkers[id];
+            const st = stationsData.find(x => x.id === id);
+            if (!marker || !st) return;
+            marker.bindPopup(`<div style="text-align:center;"><b>${st.name}</b><br><span style="color:var(--success); font-weight:600;">${st.availableSlots} slots free</span></div>`);
+        };
+
+        const initMap = (stationsData) => {
+            const mapEl = document.getElementById('evMap');
+            if (!mapEl || heroMapInstance) return;
+            if (typeof L === 'undefined') return;
+
+            heroMapInstance = L.map('evMap', { zoomControl: false }).setView([12.9716, 77.5946], 13);
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(heroMapInstance);
+            
+            const evIcon = L.divIcon({ 
+                className: 'custom-ev-icon', 
+                html: '<div style="background:var(--primary);color:white;width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:2px solid white;"><i class="fa-solid fa-charging-station"></i></div>', 
+                iconSize:[32,32], 
+                iconAnchor:[16,16] 
+            });
+
+            stationsData.forEach(st => {
+                const marker = L.marker([st.lat, st.lng], { icon: evIcon }).addTo(heroMapInstance);
+                mapMarkers[st.id] = marker;
+                updateMarkerPopup(st.id, stationsData);
+            });
+
+            setTimeout(() => heroMapInstance.invalidateSize(), 500);
+        };
+
+        // --- Main Logic (from script.js) ---
+        const firebaseConfig = {
+            apiKey: "AIzaSyDSKMOP9Nl0CUQf4eXcqOV3F3oXN77Uh8Q",
+            authDomain: "ev-charging-system-51c5b.firebaseapp.com",
+            databaseURL: "https://ev-charging-system-51c5b-default-rtdb.firebaseio.com",
+            projectId: "ev-charging-system-51c5b",
+            storageBucket: "ev-charging-system-51c5b.firebasestorage.app",
+            messagingSenderId: "488264375045",
+            appId: "1:488264375045:web:433cb9e9bfb8e416d3756c"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getDatabase(app);
+
+        window.stationsData = stationsData;
+        window._activeDashKey = null;
+        window._activeModalStationId = null;
+
+        window.toggleTheme = toggleTheme;
+        window.toggleMobileMenu = () => {
+            document.getElementById('navLinks').classList.toggle('active');
+        };
+
+        window.renderGridStations = (list) => {
+            const data = list || window.stationsData;
+            const container = document.getElementById('stationsGridContainer');
+            if (!container) return;
+
+            container.innerHTML = data.map(s => {
+                const statusBadge = s.open ? `<span class="scard-badge-open"><i class="fa-solid fa-door-open"></i> Open</span>` : `<span class="scard-badge-closed"><i class="fa-solid fa-ban"></i> Closed</span>`;
+                const fastBadge = s.fastCharger ? `<span class="scard-fast-badge"><i class="fa-solid fa-bolt"></i> Fast</span>` : '';
+                const bookBtnAttr = (s.availableSlots === 0) ? 'style="opacity:0.5;pointer-events:none;"' : '';
+
+                return `
+                <div class="scard" id="scard-${s.id}">
+                    <div class="scard-img-wrap">
+                        <img src="${s.image}" alt="${s.name}">
+                        ${statusBadge} ${fastBadge}
+                    </div>
+                    <div class="scard-body">
+                        <h4 class="scard-name">${s.name}</h4>
+                        <p class="scard-area"><i class="fa-solid fa-location-dot"></i> ${s.address}</p>
+                        <div class="scard-meta">
+                            <span><i class="fa-solid fa-route"></i> ${s.distance} km</span>
+                            <span><i class="fa-solid fa-star rating-star"></i> ${s.rating} (${s.reviews})</span>
+                        </div>
+                        <div class="scard-slots">
+                            <div class="scard-slot-pill total"><span class="pill-num">${s.totalSlots}</span>Total</div>
+                            <div class="scard-slot-pill avail"><span class="pill-num">${s.availableSlots}</span>Free</div>
+                            <div class="scard-slot-pill occ"><span class="pill-num">${s.occupiedSlots}</span>Busy</div>
+                        </div>
+                        <div class="scard-charging-types">${s.chargingTypes.map(t => `<span>${t}</span>`).join('')}</div>
+                    </div>
+                    <div class="scard-footer">
+                        <button class="btn btn-outline" onclick="window.viewSlotsDashboard('${s.id}')"><i class="fa-solid fa-table-cells"></i> View Slots</button>
+                        <button class="btn btn-primary" onclick="window.openBookingPopup()" ${bookBtnAttr}><i class="fa-solid fa-calendar-check"></i> Book</button>
+                        <button class="btn btn-outline" onclick="window.openNavigateModal('${s.name}')"><i class="fa-solid fa-location-arrow"></i></button>
+                    </div>
+                </div>`;
+            }).join('');
+        };
+
+        window.filterStations = () => {
+            const query = (document.getElementById('stationSearchInput')?.value || '').toLowerCase().trim();
+            const filter = document.getElementById('stationFilterSelect')?.value || 'all';
+            let result = window.stationsData.filter(s => {
+                const matchSearch = !query || s.name.toLowerCase().includes(query) || s.address.toLowerCase().includes(query);
+                if (!matchSearch) return false;
+                if (filter === 'available') return s.availableSlots > 0;
+                if (filter === 'fast') return s.fastCharger;
+                return true;
+            });
+            window.renderGridStations(result);
+        };
+
+        window.populateBookingSelect = () => {
+            const select = document.querySelector('.booking-grid select.form-control');
+            if (!select) return;
+            const currentVal = select.value;
+            select.innerHTML = '<option value="" disabled selected>Choose a nearby station...</option>' + 
+                window.stationsData.map(s => `<option value="${s.id}">${s.name} (${s.distance} km)</option>`).join('');
+            if (currentVal) select.value = currentVal;
+        };
+
+        window.populateDashSelect = () => {
+            const select = document.getElementById('dashStationSelect');
+            if (!select) return;
+            const currentVal = select.value;
+            select.innerHTML = '<option value="">— Select a Charging Station —</option>' +
+                window.stationsData.map(s => `<option value="${s.id}">${s.name} (${s.totalSlots} Slots)</option>`).join('');
+            if (currentVal) select.value = currentVal;
+        };
+
+        window.renderSlotsModalContent = (s) => {
+            const slotStatusMap = {
+                free: { icon: 'fa-check-circle', cls: 'slot-free', label: 'Free' },
+                occupied: { icon: 'fa-car', cls: 'slot-occupied', label: 'Occupied' },
+                charging: { icon: 'fa-bolt', cls: 'slot-charging', label: 'Charging' }
+            };
+            return `
+                <div class="modal-stats">
+                    <div class="stat-item"><span class="stat-label">Total</span><span class="stat-value">${s.totalSlots}</span></div>
+                    <div class="stat-item"><span class="stat-label">Available</span><span class="stat-value" style="color:var(--success);">${s.availableSlots}</span></div>
+                    <div class="stat-item"><span class="stat-label">Occupied</span><span class="stat-value" style="color:var(--danger);">${s.occupiedSlots}</span></div>
+                    <div class="stat-item"><span class="stat-label">Status</span><span class="stat-value">${s.open ? 'Open' : 'Closed'}</span></div>
+                </div>
+                <h4 style="font-size: 0.95rem; font-weight: 600; color: var(--text-main);">Live Slot Grid</h4>
+                <div class="modal-slot-grid">
+                    ${s.slots.map(sl => {
+                        const m = slotStatusMap[sl.status] || slotStatusMap.free;
+                        const timeInfo = (sl.status === 'occupied' || sl.status === 'charging') ? `<br><span style="font-size: 0.7rem; opacity: 0.7;">${sl.time}</span>` : '';
+                        return `<div class="mini-slot ${m.cls}"><i class="fa-solid ${m.icon}"></i><span>S${sl.num}<br>${m.label}${timeInfo}</span></div>`;
+                    }).join('')}
+                </div>`;
+        };
+
+        window.openSlotsModal = (stationId) => {
+            const s = window.stationsData.find(x => x.id === stationId);
+            if (!s) return;
+            window._activeModalStationId = stationId;
+            document.getElementById('slotsModalTitle').innerText = s.name;
+            document.getElementById('slotsModalMeta').innerText = `${s.address} · ${s.distance} km away`;
+            document.getElementById('slotsModalBody').innerHTML = window.renderSlotsModalContent(s);
+            document.getElementById('slotsModal').classList.add('active');
+            document.body.style.overflow = 'hidden';
+        };
+
+        window.closeSlotsModal = () => {
+            window._activeModalStationId = null;
+            document.getElementById('slotsModal').classList.remove('active');
+            document.body.style.overflow = '';
+        };
+
+        window.openNavigateModal = (name) => {
+            document.getElementById('navigateModalStation').innerText = name;
+            document.getElementById('navigateModal').classList.add('active');
+            document.body.style.overflow = 'hidden';
+        };
+
+        window.closeNavigateModal = () => {
+            document.getElementById('navigateModal').classList.remove('active');
+            document.body.style.overflow = '';
+        };
+
+        window.openBookingPopup = () => {
+            document.getElementById('bookingPopupModal').classList.add('active');
+            document.body.style.overflow = 'hidden';
+        };
+
+        window.closeBookingPopup = () => {
+            document.getElementById('bookingPopupModal').classList.remove('active');
+            document.body.style.overflow = '';
+        };
+
+        window.loadDashStation = (key) => {
+            const station = window.stationsData.find(s => s.id === key);
+            if (!station) return;
+            window._activeDashKey = key;
+            document.getElementById('dashboardTitle').childNodes[0].nodeValue = `${station.name} `;
+            document.getElementById('dashboardSubtitle').innerText = `📍 ${station.address}`;
+            document.getElementById('dashboardLiveBadge').style.display = 'inline-flex';
+            document.getElementById('dashActions').style.display = 'flex';
+            document.getElementById('dashLastUpdated').style.display = 'block';
+            document.getElementById('dashLastUpdatedTime').innerText = 'Just now';
+            document.getElementById('dashEmptyState').style.display = 'none';
+            window.renderDashSummary(station);
+            window.renderDashSlots(station.slots || []);
+        };
+
+        window.renderDashSummary = (s) => {
+            const grid = document.getElementById('dashSummaryGrid');
+            if (!grid) return;
+            const total = s.slots.length;
+            const avail = s.slots.filter(x => x.status === 'free').length;
+            const data = [
+                { label: "Total Slots", num: total, cls: "icon-blue", icon: "fa-layer-group" },
+                { label: "Available", num: avail, cls: "icon-green", icon: "fa-circle-check" },
+                { label: "Occupied", num: total - avail, cls: "icon-red", icon: "fa-car-side" }
+            ];
+            grid.innerHTML = data.map(item => `
+                <div class="dash-summary-card">
+                    <div class="dash-sum-icon ${item.cls}"><i class="fa-solid ${item.icon}"></i></div>
+                    <div class="dash-sum-num">${item.num}</div>
+                    <div class="dash-sum-label">${item.label}</div>
+                </div>`).join('');
+            grid.style.display = 'grid';
+        };
+
+        window.renderDashSlots = (slots) => {
+            const grid = document.getElementById('dashSlotGrid');
+            if (!grid) return;
+            grid.innerHTML = slots.map((slot, idx) => {
+                const meta = dashStatusMeta[slot.status] || dashStatusMeta.free;
+                const bookBtn = slot.status === 'free' ? `<button class="dash-slot-book-btn" onclick="window.openBookingPopup()"><i class="fa-solid fa-calendar-check"></i> Book</button>` : '';
+                return `
+                <div class="dash-slot-card ${meta.cardCls}" style="animation-delay: ${idx * 0.05}s;">
+                    <div class="dash-slot-top">
+                        <span class="dash-slot-num">Slot ${slot.num}</span>
+                        <span class="dash-slot-badge ${meta.badgeCls}">${meta.label}</span>
+                    </div>
+                    <div class="dash-slot-icon-row">
+                        <div class="dash-slot-icon ${meta.iconCls}"><i class="fa-solid ${meta.icon}"></i></div>
+                        <div class="dash-slot-detail">
+                            <div class="dash-slot-type">${slot.type}</div>
+                            <div class="dash-slot-time">${slot.time}</div>
+                        </div>
+                    </div>
+                    ${bookBtn}
+                </div>`;
+            }).join('');
+            document.getElementById('dashSlotGridWrap').style.display = 'block';
+        };
+
+        window.viewSlotsDashboard = (key) => {
+            const select = document.getElementById('dashStationSelect');
+            if (select) select.value = key;
+            window.loadDashStation(key);
+            document.getElementById('dashboard').scrollIntoView({ behavior: 'smooth' });
+        };
+
+        window.refreshDashboard = () => {
+            if (window._activeDashKey) {
+                window.loadDashStation(window._activeDashKey);
+            }
+        };
+
+        window.bookAvailableSlot = () => {
+            window.openBookingPopup();
+        };
+
+        // --- Firebase Integration Logic ---
+        const stationsRef = ref(db, "stations");
+        let firstLoad = true;
+
+        onValue(stationsRef, (snapshot) => {
+            const allData = snapshot.val();
+            if (!allData) return;
+            console.log("🔥 Firebase Live Sync:", allData);
+            
+            Object.entries(stationMapping).forEach(([fbKey, localId]) => {
+                const data = allData[fbKey];
+                const s = window.stationsData.find(x => x.id === localId);
+                if (s && data) {
+                    if (data.name) s.name = data.name;
+                    const total = Number(data.totalSlots || 0);
+                    const occ = Number(data.occupiedSlots || 0);
+                    s.totalSlots = total;
+                    s.occupiedSlots = occ;
+                    s.availableSlots = total - occ;
+
+                    const newSlots = [];
+                    for (let i = 1; i <= total; i++) {
+                        let status = (i <= occ) ? "occupied" : "free";
+                        let timeStr = "Ready";
+                        if (status === "occupied") {
+                            const est = data.estimatedTime || (Math.floor(Math.random() * 41) + 10);
+                            timeStr = typeof est === 'number' ? `Estimated completion: ${est} mins` : est;
+                        }
+                        newSlots.push({ num: i, status, type: status === "occupied" ? "Standard" : "DC Fast 150kW", time: timeStr });
+                    }
+                    s.slots = newSlots;
+                    updateMarkerPopup(localId, window.stationsData);
+                    if (window._activeModalStationId === localId) {
+                        document.getElementById('slotsModalTitle').innerText = s.name;
+                        document.getElementById('slotsModalBody').innerHTML = window.renderSlotsModalContent(s);
+                    }
+                }
+            });
+
+            window.filterStations();
+            window.populateDashSelect();
+            window.populateBookingSelect();
+            if (window._activeDashKey) window.loadDashStation(window._activeDashKey);
+            if (firstLoad) { window.loadDashStation("tech_park"); firstLoad = false; }
+        });
+
+        // Initialize on DOM Load
+        document.addEventListener('DOMContentLoaded', () => {
+            initTheme();
+            const dateInput = document.getElementById('bookingDate');
+            if (dateInput) dateInput.valueAsDate = new Date();
+            initMap(window.stationsData);
+            
+            const observer = new IntersectionObserver((entries) => {
+                entries.forEach(entry => { if (entry.isIntersecting) { entry.target.classList.add('visible'); observer.unobserve(entry.target); } });
+            }, { threshold: 0.1 });
+            document.querySelectorAll('.reveal').forEach(el => observer.observe(el));
+
+            const header = document.getElementById('header');
+            const updateNavHeight = () => {
+                if (header) {
+                    const height = header.offsetHeight;
+                    document.documentElement.style.setProperty('--nav-height', height + 'px');
+                }
+            };
+            
+            const handleScroll = () => {
+                if (window.scrollY > 20) {
+                    header?.classList.add('scrolled');
+                } else {
+                    header?.classList.remove('scrolled');
+                }
+            };
+
+            window.addEventListener('resize', updateNavHeight);
+            window.addEventListener('scroll', handleScroll);
+            updateNavHeight();
+            handleScroll();
+        });
+    </script>
+</body>
+
+</html>
